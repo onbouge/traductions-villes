@@ -18,6 +18,15 @@ CHAINE = {
     "nl": [("Helsinki-NLP/opus-mt-tc-big-fr-en", ""), ("Helsinki-NLP/opus-mt-en-nl", "")],  # pas de modèle direct fr->nl
 }[LANG]
 torch.set_num_threads(os.cpu_count() or 4)
+# 23/12/2026 : depuis le 17/12, es, de et nl tombaient au chargement (« Cannot use weights_only=True with a checkpoint that is
+# not in the zipfile format ») : opus-mt-fr-es, fr-de et en-nl n'existent qu'en pytorch_model.bin d'avant PyTorch 1.6, que le
+# torch du jour refuse de lire en mode sûr. Source de confiance (Helsinki-NLP, noms fixés ci-dessus) : on lit ces fichiers en
+# mode complet. it et en (modèles tc-big, format récent) n'étaient pas touchés.
+_torch_load = torch.load
+def _load_ancien_format(*a, **k):
+    k["weights_only"] = False
+    return _torch_load(*a, **k)
+torch.load = _load_ancien_format
 MODELES = [(MarianTokenizer.from_pretrained(m), MarianMTModel.from_pretrained(m).eval(), pre) for m, pre in CHAINE]
 
 PHRASES = re.compile(r"(?<=[.!?])\s+(?=[A-ZÀ-Ý0-9«\"])")
