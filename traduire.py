@@ -117,7 +117,18 @@ with open(entree, encoding="utf8") as fi, open(f"resultats/{LANG}.jsonl", "w", e
         r = json.loads(ligne)
         textes, refaire = aplatir(r["champs"])
         if not textes: continue
-        payload = refaire(traduire_lot(textes))
+        # 24/12/2026 : depuis le 16/12, 100 % des lots restants etaient ecartes (« nom de commune perdu ») : il ne reste que des
+        # noms qu OPUS-MT abime (La Bañeza, l'Alcora, Biberach an der Riß, Greenisland, Layer de la Haye...), et aucune Release ne
+        # sortait plus. Le nom passe donc MASQUE par un nombre (les nombres sont recopies tels quels) puis est remis a sa place ;
+        # la garde ci-dessous reste juge : un masque perdu = page ecartee, comme avant.
+        ville = r.get("ville") or ""
+        MASQUE = "90817"
+        if len(ville) >= 3 and MASQUE not in json.dumps(r["champs"]):
+            textes = [x.replace(ville, MASQUE) for x in textes]
+            # un modele peut grouper les chiffres (« 90.817 », « 90 817 ») : la forme groupee est remise aussi
+            payload = refaire([re.sub(r"90[\s.,\u00a0\u202f']?817", lambda m: ville, x) for x in traduire_lot(textes)])
+        else:
+            payload = refaire(traduire_lot(textes))
         if not nom_garde(r.get("ville", ""), r["champs"], payload):
             ecartes += 1; continue
         fo.write(json.dumps({"slug": r["slug"], "lang": LANG, "payload": payload}, ensure_ascii=False) + "\n")
